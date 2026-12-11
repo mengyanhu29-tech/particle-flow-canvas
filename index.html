@@ -1,0 +1,290 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#070914">
+  <meta name="description" content="移动鼠标，让一片发光粒子随你的轨迹流动。">
+  <title>粒子流场 — 让光跟随你</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-synthesis: none;
+      text-rendering: optimizeLegibility;
+      -webkit-font-smoothing: antialiased;
+      --ink: #f3f5ff;
+      --muted: #9da5c2;
+      --cyan: #66eaff;
+      --violet: #a68aff;
+    }
+    * { box-sizing: border-box; }
+    html, body { width: 100%; min-height: 100%; margin: 0; }
+    body {
+      min-height: 100svh;
+      overflow: hidden;
+      color: var(--ink);
+      background: #070914;
+    }
+    #field {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: crosshair;
+    }
+    .vignette {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background:
+        radial-gradient(ellipse at 50% 46%, transparent 12%, rgba(7, 9, 20, .2) 53%, rgba(7, 9, 20, .78) 100%),
+        linear-gradient(180deg, rgba(7, 9, 20, .35), transparent 30%, transparent 68%, rgba(7, 9, 20, .58));
+    }
+    main {
+      position: relative;
+      z-index: 1;
+      display: grid;
+      min-height: 100svh;
+      place-items: center;
+      padding: 32px 22px;
+      pointer-events: none;
+      text-align: center;
+    }
+    .hero { width: min(760px, 100%); transform: translateY(-2vh); }
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 25px;
+      color: #b4bedb;
+      font-size: 11px;
+      font-weight: 650;
+      letter-spacing: .24em;
+      text-transform: uppercase;
+    }
+    .eyebrow::before, .eyebrow::after {
+      width: 24px;
+      height: 1px;
+      content: "";
+      background: linear-gradient(90deg, transparent, rgba(102, 234, 255, .8));
+    }
+    .eyebrow::after { transform: rotate(180deg); }
+    h1 {
+      margin: 0;
+      font-size: clamp(42px, 8.6vw, 94px);
+      font-weight: 650;
+      line-height: 1.04;
+      letter-spacing: -.075em;
+      text-shadow: 0 0 50px rgba(104, 119, 255, .18);
+    }
+    h1 span {
+      color: transparent;
+      background: linear-gradient(105deg, #f8fbff 8%, #a8f4ff 43%, #b8a5ff 90%);
+      -webkit-background-clip: text;
+      background-clip: text;
+    }
+    .subtitle {
+      margin: 22px auto 0;
+      color: var(--muted);
+      font-size: clamp(14px, 2vw, 17px);
+      font-weight: 400;
+      line-height: 1.8;
+      letter-spacing: .025em;
+    }
+    .hint {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      margin-top: 37px;
+      padding: 12px 17px;
+      border: 1px solid rgba(173, 194, 255, .17);
+      border-radius: 999px;
+      background: rgba(15, 20, 42, .42);
+      color: #d3daf0;
+      font-size: 12px;
+      letter-spacing: .045em;
+      backdrop-filter: blur(12px);
+    }
+    .hint svg { width: 15px; height: 15px; color: var(--cyan); }
+    .footer {
+      position: fixed;
+      z-index: 1;
+      right: 28px;
+      bottom: 23px;
+      left: 28px;
+      display: flex;
+      justify-content: space-between;
+      color: rgba(170, 181, 211, .56);
+      font-size: 10px;
+      letter-spacing: .16em;
+      pointer-events: none;
+    }
+    .status { display: inline-flex; align-items: center; gap: 8px; }
+    .status::before {
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      content: "";
+      background: #79f4d0;
+      box-shadow: 0 0 10px #79f4d0;
+    }
+    @media (max-width: 600px) {
+      .hero { transform: translateY(-4vh); }
+      .eyebrow { margin-bottom: 20px; font-size: 9px; }
+      .subtitle { max-width: 310px; margin-top: 17px; }
+      .hint { margin-top: 29px; font-size: 11px; }
+      .footer { right: 18px; bottom: 17px; left: 18px; font-size: 9px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="field" aria-label="跟随指针流动的互动粒子背景"></canvas>
+  <div class="vignette" aria-hidden="true"></div>
+  <main>
+    <section class="hero" aria-labelledby="title">
+      <div class="eyebrow">AN INTERACTIVE EXPERIENCE</div>
+      <h1 id="title">让光，<span>跟随你</span></h1>
+      <p class="subtitle">每一次移动，都是一次新的轨迹。<br>触碰这片星海，感受粒子的流动。</p>
+      <div class="hint">
+        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3v3m0 12v3M3 12h3m12 0h3M5.64 5.64l2.12 2.12m8.48 8.48 2.12 2.12m0-12.72-2.12 2.12m-8.48 8.48-2.12 2.12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><circle cx="12" cy="12" r="3.5" stroke="currentColor" stroke-width="1.5"/></svg>
+        移动鼠标 · 点击释放能量波
+      </div>
+    </section>
+  </main>
+  <div class="footer" aria-hidden="true"><span>粒子流场 / 01</span><span class="status">LIVE SIMULATION</span></div>
+  <script>
+    (() => {
+      const canvas = document.querySelector('#field');
+      const ctx = canvas.getContext('2d', { alpha: false });
+      const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
+      const pointer = { x: -1000, y: -1000, px: -1000, py: -1000, active: false };
+      const colors = [[90, 225, 255], [128, 154, 255], [191, 131, 255], [115, 255, 218]];
+      let width = 0, height = 0, dpr = 1, particles = [], waves = [], frame = 0;
+
+      const random = (min, max) => min + Math.random() * (max - min);
+      function resize() {
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        width = window.innerWidth;
+        height = window.innerHeight;
+        canvas.width = Math.round(width * dpr);
+        canvas.height = Math.round(height * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        const count = Math.min(1050, Math.round(width * height / 1450));
+        particles = Array.from({ length: count }, () => {
+          const angle = random(0, Math.PI * 2);
+          const radius = Math.sqrt(Math.random());
+          const x = width * .5 + Math.cos(angle) * radius * width * .68;
+          const y = height * .5 + Math.sin(angle) * radius * height * .58;
+          return {
+            x, y, ox: x, oy: y,
+            vx: random(-.16, .16), vy: random(-.16, .16),
+            size: random(.45, 1.65),
+            color: colors[Math.floor(Math.random() * colors.length)],
+            phase: random(0, Math.PI * 2),
+            alpha: random(.28, .88)
+          };
+        });
+        ctx.fillStyle = '#070914';
+        ctx.fillRect(0, 0, width, height);
+      }
+      function addWave(x, y) {
+        waves.push({ x, y, radius: 0, life: 1 });
+        if (waves.length > 5) waves.shift();
+      }
+      function setPointer(event) {
+        const point = event.touches ? event.touches[0] : event;
+        pointer.px = pointer.x;
+        pointer.py = pointer.y;
+        pointer.x = point.clientX;
+        pointer.y = point.clientY;
+        pointer.active = true;
+      }
+      canvas.addEventListener('pointermove', setPointer, { passive: true });
+      canvas.addEventListener('pointerdown', event => {
+        setPointer(event);
+        addWave(pointer.x, pointer.y);
+      }, { passive: true });
+      canvas.addEventListener('pointerleave', () => { pointer.active = false; });
+      window.addEventListener('resize', resize, { passive: true });
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) frame = requestAnimationFrame(draw);
+      });
+
+      function draw() {
+        if (document.hidden) return;
+        frame = requestAnimationFrame(draw);
+        ctx.fillStyle = 'rgba(7, 9, 20, 0.19)';
+        ctx.fillRect(0, 0, width, height);
+        const time = performance.now() * .00035;
+        const forceRadius = Math.min(width, height) * .19;
+
+        for (const p of particles) {
+          const driftX = Math.sin(time + p.phase + p.y * .002) * .13;
+          const driftY = Math.cos(time * .8 + p.phase + p.x * .002) * .13;
+          p.vx += driftX + (p.ox - p.x) * .00009;
+          p.vy += driftY + (p.oy - p.y) * .00009;
+
+          const dx = p.x - pointer.x;
+          const dy = p.y - pointer.y;
+          const distance = Math.sqrt(dx * dx + dy * dy) || 1;
+          if (pointer.active && distance < forceRadius) {
+            const strength = (1 - distance / forceRadius) * .075;
+            const swirl = .8;
+            p.vx += (dx / distance * .25 - dy / distance * swirl) * strength * 2.4;
+            p.vy += (dy / distance * .25 + dx / distance * swirl) * strength * 2.4;
+          }
+          for (const wave of waves) {
+            const wx = p.x - wave.x, wy = p.y - wave.y;
+            const wd = Math.sqrt(wx * wx + wy * wy) || 1;
+            const band = Math.abs(wd - wave.radius);
+            if (band < 24) {
+              const kick = (1 - band / 24) * wave.life * .72;
+              p.vx += wx / wd * kick;
+              p.vy += wy / wd * kick;
+            }
+          }
+          p.vx *= .965;
+          p.vy *= .965;
+          p.x += p.vx;
+          p.y += p.vy;
+
+          const [r, g, b] = p.color;
+          const shimmer = p.alpha * (.68 + Math.sin(time * 5 + p.phase) * .22);
+          ctx.beginPath();
+          ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${shimmer})`;
+          ctx.shadowBlur = p.size * 8;
+          ctx.shadowColor = `rgba(${r}, ${g}, ${b}, .5)`;
+          ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.shadowBlur = 0;
+        waves = waves.filter(wave => wave.life > 0);
+        for (const wave of waves) {
+          wave.radius += 3.2;
+          wave.life -= .012;
+          ctx.beginPath();
+          ctx.strokeStyle = `rgba(124, 224, 255, ${wave.life * .34})`;
+          ctx.lineWidth = 1;
+          ctx.arc(wave.x, wave.y, wave.radius, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        if (reduceMotion.matches && frame) {
+          cancelAnimationFrame(frame);
+          frame = 0;
+        }
+      }
+      resize();
+      if (!reduceMotion.matches) draw();
+      reduceMotion.addEventListener?.('change', event => {
+        if (event.matches) cancelAnimationFrame(frame);
+        else if (!frame) draw();
+      });
+    })();
+  </script>
+</body>
+</html>
